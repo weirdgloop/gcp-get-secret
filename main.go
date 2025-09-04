@@ -1,29 +1,23 @@
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
 //
-//   Licensed under the Apache License, Version 2.0 (the "License");
-//   you may not use this file except in compliance with the License.
-//   You may obtain a copy of the License at
+//	http://www.apache.org/licenses/LICENSE-2.0
 //
-//       http://www.apache.org/licenses/LICENSE-2.0
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 //
-//   Unless required by applicable law or agreed to in writing, software
-//   distributed under the License is distributed on an "AS IS" BASIS,
-//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-//   See the License for the specific language governing permissions and
-//   limitations under the License.
-//
-//   Copyright 2018 Binx.io B.V.
+// Copyright 2018 Binx.io B.V.
 package main
 
 import (
 	"bytes"
-	secretmanager "cloud.google.com/go/secretmanager/apiv1"
 	"context"
 	"flag"
 	"fmt"
-	"github.com/binxio/gcloudconfig"
-	"golang.org/x/oauth2/google"
-	"google.golang.org/api/option"
-	secretmanagerpb "google.golang.org/genproto/googleapis/cloud/secretmanager/v1"
 	"io/ioutil"
 	"log"
 	"net/url"
@@ -35,6 +29,12 @@ import (
 	"strings"
 	"syscall"
 	"text/template"
+
+	secretmanager "cloud.google.com/go/secretmanager/apiv1"
+	"github.com/binxio/gcloudconfig"
+	"golang.org/x/oauth2/google"
+	"google.golang.org/api/option"
+	secretmanagerpb "google.golang.org/genproto/googleapis/cloud/secretmanager/v1"
 )
 
 var verbose bool
@@ -119,7 +119,16 @@ func (m *Main) initialize() {
 
 		setUmask(int(mask))
 	}
-	m.client, m.clientError = secretmanager.NewClient(m.ctx, option.WithCredentials(m.credentials))
+
+	// Add support for secret manager emulator through https://github.com/charlesgreen/gsm to simplify local environment.
+	if host := os.Getenv("SECRET_MANAGER_EMULATOR_HOST"); host != "" {
+		if !strings.Contains(host, "://") {
+			host = "http://" + host
+		}
+		m.client, m.clientError = secretmanager.NewRESTClient(m.ctx, option.WithoutAuthentication(), option.WithEndpoint(host))
+	} else {
+		m.client, m.clientError = secretmanager.NewClient(m.ctx, option.WithCredentials(m.credentials))
+	}
 }
 
 func main() {
